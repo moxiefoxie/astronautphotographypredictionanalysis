@@ -1,4 +1,4 @@
-import nasaMetadata from '../backend/app/photo-metadata.json';
+import nasaMetadata from './nasa-photo-metadata.json';
 export function nasaPhotoURL(id) {
   const parts = /^([A-Z0-9]+)-([A-Z0-9]+)-(\d+)$/.exec(id);
   return parts ? `https://eol.jsc.nasa.gov/SearchPhotos/photo.pl?mission=${parts[1]}&roll=${parts[2]}&frame=${parts[3]}` : null;
