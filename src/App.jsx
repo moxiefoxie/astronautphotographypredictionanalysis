@@ -4,6 +4,7 @@ import PhotoMetadata from './PhotoMetadataTable.jsx';
 import DashboardTour from './DashboardTour';
 import { emptyGeography } from './geography';
 import CatalogPhoto from './CatalogPhoto.jsx';
+import PhotoContext from './PhotoContext.jsx';
 import { loadSearchCatalog, searchPhotos, loadSearchPhoto, exportSearchSummary } from './searchCatalog';
 import { enrichPhoto } from './photoMetadata';
 import { formatMeasurement, formatCount, formatCoordinate } from './format';
@@ -66,7 +67,7 @@ export default function App() {
   const [nativeRevision, setNativeRevision] = useState(0);
   const [nativeCatalogError, setNativeCatalogError] = useState('');
   useEffect(() => { let live = true; loadSearchCatalog().then(run => { if(live) { setCatalog(run); setNativeCatalogError(''); setNativeRevision(n=>n+1); } }).catch(e => { if(live) setNativeCatalogError(e.message); }); return () => {live=false;}; }, []);
-  const [filters, setFilters] = useState({ q: '', mission: '', split: '', start: '', end: '', sort: 'newest', maxError: '', errorTarget: 'both', waterName: '', locationSource: '', mapAvailability: '' });
+  const [filters, setFilters] = useState({ q: '', mission: '', split: '', start: '', end: '', sort: 'newest', maxError: '', errorTarget: 'both', waterName: '', locationSource: '', mapAvailability: '', timelapse: '' });
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState({ items: [], total: 0 });
   const [selectedId, setSelectedId] = useState('');
@@ -131,6 +132,14 @@ export default function App() {
   }
   const waterNames = catalog?.waters || [];
   const missions = catalog?.missions || [];
+  function openContextPhoto(id) {
+    setFilters(f=>({...f,...emptyGeography,q:id,mission:'',split:'',start:'',end:'',maxError:'',waterName:'',locationSource:'',mapAvailability:'',timelapse:''}));
+    setOffset(0);setView(0);
+  }
+  function browseSequence(id) {
+    setFilters(f=>({...f,...emptyGeography,q:'',mission:'',split:'',start:'',end:'',maxError:'',waterName:'',locationSource:'',mapAvailability:'',timelapse:id}));
+    setOffset(0);setView(0);
+  }
   function startTour() { setView(0); setTourOpen(true); }
   const matchCount = Object.values(photo?.predictions || {}).filter(p => p.satellite).length;
   return <ThemeProvider theme={theme}><CssBaseline /><div className={`app-shell${tourOpen ? ' tour-active' : ''}`}>
@@ -147,6 +156,7 @@ export default function App() {
       <TextField label="From" type="date" size="small" slotProps={{ inputLabel: { shrink: true } }} value={filters.start} onChange={e => filter('start', e.target.value)} />
       <TextField label="Through" type="date" size="small" slotProps={{ inputLabel: { shrink: true } }} value={filters.end} onChange={e => filter('end', e.target.value)} />
     </div>
+    {filters.timelapse && <Alert severity="info" sx={{mb:2}} action={<Button onClick={()=>filter('timelapse','')}>Clear timelapse</Button>}>Showing frames from {filters.timelapse}. Other filters can narrow this sequence.</Alert>}
     {nativeCatalogError && <Alert severity="error">{nativeCatalogError} Latest results could not be loaded. Reload the page to retry.</Alert>}
     <div className="satellite-error-filter" data-tour="error"><div><Typography component="h3" variant="subtitle1" fontWeight={800}>Agreement with satellite</Typography><Typography variant="body2" color="text.secondary">Mean absolute percentage error across matched regions. Both targets must pass when “Both” is selected. Photos without a usable comparison are excluded when a limit is set.</Typography></div><TextField label="Maximum error (%)" type="number" size="small" value={filters.maxError} placeholder="Any" onChange={e => filter('maxError', e.target.value)} error={filters.maxError !== '' && (!Number.isFinite(Number(filters.maxError)) || Number(filters.maxError) < 0)} helperText="Blank = any error · 0 = exact agreement" slotProps={{ htmlInput: { min: 0, step: 'any' } }} /><Field title="Compare target" value={filters.errorTarget} onChange={v => filter('errorTarget', v)} options={[["both", "Both"], ["chlor_a", "Chlorophyll-a"], ["kd_490", "Kd(490)"]]} /><Button onClick={() => filter('maxError', '')} disabled={filters.maxError === ''}>Clear limit</Button></div>
     <div data-tour="location"><GeographicFilter photos={list.items.map(p => p.id === photo?.id ? {...p, johann:photo.johann} : p)} selectedId={selectedId} filters={filters} onApply={area => { setFilters(f => ({ ...f, ...area })); setOffset(0); }} /></div>
@@ -158,6 +168,7 @@ export default function App() {
       </Section></aside>
       {detailError ? <Alert severity="error">{detailError}</Alert> : photo && !loading ? <>
       <main className="analysis"><Section title={photo.id} extra={<Button href={photo.original_url} target="_blank" rel="noreferrer" size="small">NASA original ↗</Button>}>
+        <PhotoContext key={`context-${photo.id}`} photo={photo} onOpenPhoto={openContextPhoto} onBrowseSequence={browseSequence}/>
         {photo.metadata_only ? <CatalogPhoto key={photo.id} photo={photo}/> : <NativeOverlay key={photo.id} photo={photo} metadata={<PhotoMetadata photo={photo} />} />}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>{imageCaption(photo)}. Geographic registration is not independently validated.</Typography>
       </Section>{!photo.metadata_only && <details className="benchmark-details"><summary>Whole-crop benchmark, confidence & satellite comparisons</summary><Estimates photo={photo} /><Satellite photo={photo} /></details>}</main>
@@ -165,7 +176,7 @@ export default function App() {
 
       <Section title="Actions"><Stack spacing={1}><Button variant="contained" onClick={toggleSaved}>{saved.includes(photo.id) ? 'Remove from collection' : 'Save to collection'}</Button><Button variant="outlined" onClick={() => downloadJSON(photo, `${photo.id}-analysis.json`)}>{photo.metadata_only ? "Export photo metadata" : "Export analysis JSON"}</Button><Button variant="outlined" onClick={() => { const next = [...compare.filter(p => p.id !== photo.id), photo].slice(-3); setCompare(next); if (next.length > 1) setCompareOpen(true); }}>{compare.some(p => p.id === photo.id) ? 'Added to comparison' : `Add to compare (${compare.length}/3)`}</Button><Typography variant="caption" color="text.secondary">Collection is saved in this browser.</Typography></Stack></Section>{!photo.metadata_only && <Provenance photo={photo} />}</aside></> : selectedId && !error && <div className="loading"><CircularProgress size={28} /><span>Loading photo evidence…</span></div>}
     </div>}</>}
-    {view === 1 && <Section title="Your collection" extra={<Button disabled={!saved.length || exporting} onClick={() => exportOrSave('collection')}>Export saved results</Button>}><Typography color="text.secondary" sx={{ mb: 2 }}>Saved in this browser. Select a photo to return to its analysis.</Typography><Typography role="status" sx={{ mb: 2 }}>{exportStatus}</Typography><div className="collection-grid">{saved.slice(collectionOffset, collectionOffset + 30).map(id => <button className="collection-photo" key={id} onClick={() => { setFilters(f => ({ ...f, ...emptyGeography, q: id, mission: '', split: '', start: '', end: '', maxError: '', waterName: '', locationSource: '', mapAvailability: '' })); setOffset(0); setView(0); }}><img src={thumbnailSource(id)} alt={id} /><strong>{id}</strong></button>)}</div><div className="pagination"><Button disabled={!collectionOffset} onClick={()=>setCollectionOffset(x=>Math.max(0,x-30))}>Previous saved</Button><span>{saved.length ? collectionOffset+1 : 0}–{Math.min(collectionOffset+30,saved.length)}</span><Button disabled={collectionOffset+30>=saved.length} onClick={()=>setCollectionOffset(x=>x+30)}>Next saved</Button></div>{!saved.length && <Typography>No saved photographs yet.</Typography>}</Section>}
+    {view === 1 && <Section title="Your collection" extra={<Button disabled={!saved.length || exporting} onClick={() => exportOrSave('collection')}>Export saved results</Button>}><Typography color="text.secondary" sx={{ mb: 2 }}>Saved in this browser. Select a photo to return to its analysis.</Typography><Typography role="status" sx={{ mb: 2 }}>{exportStatus}</Typography><div className="collection-grid">{saved.slice(collectionOffset, collectionOffset + 30).map(id => <button className="collection-photo" key={id} onClick={() => { setFilters(f => ({ ...f, ...emptyGeography, q: id, mission: '', split: '', start: '', end: '', maxError: '', waterName: '', locationSource: '', mapAvailability: '', timelapse: '' })); setOffset(0); setView(0); }}><img src={thumbnailSource(id)} alt={id} /><strong>{id}</strong></button>)}</div><div className="pagination"><Button disabled={!collectionOffset} onClick={()=>setCollectionOffset(x=>Math.max(0,x-30))}>Previous saved</Button><span>{saved.length ? collectionOffset+1 : 0}–{Math.min(collectionOffset+30,saved.length)}</span><Button disabled={collectionOffset+30>=saved.length} onClick={()=>setCollectionOffset(x=>x+30)}>Next saved</Button></div>{!saved.length && <Typography>No saved photographs yet.</Typography>}</Section>}
     <footer>NASA astronaut photography · MODIS Aqua Level-2 matchups · Versioned research predictions</footer>
     <Dialog open={help} onClose={() => setHelp(false)} maxWidth="sm" fullWidth><DialogTitle>What this dashboard can tell you</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>This catalog contains 100,000 selected photos from a saved metadata export. It includes all 5,000 photos in the existing pixel-model release; the other 95,000 are metadata-only. The broader metadata snapshot was recorded on November 9, 2026; the 5,000 map photos have a November 29 metadata refresh. The subset prioritizes coverage across regions, years and seasons and is not a representative scientific sample. The model predicts chlorophyll-a and Kd(490) from astronaut photography, without needing current-photo satellite measurements. Matched satellite observations provide a reference for comparison. Training, validation, and test photos are identified separately.</Typography><Typography sx={{ mb: 2 }}>The reference is a quality-masked Level-2 geometric mean. It is not a field measurement, and an image-level estimate does not establish pixel-level accuracy.</Typography><Typography sx={{ mb: 2 }}>The error filter averages absolute percentage differences across matching assessed regions. It does not compare the pixel minimum or maximum with a footprint mean. Satellite registration is approximate, individual-pixel accuracy is unvalidated, and training-photo agreement is not independent test performance. Separate whole-crop model diagnostics remain below each image. Collections hold up to 500 photos in this browser. Search exports contain metadata and NASA links without downloading every photo analysis. Individual-photo exports retain their full available evidence. Browsing this static snapshot does not query Supabase.</Typography><Button href={`${API_BASE}/api/docs`} target="_blank" rel="noreferrer">Open API documentation ↗</Button></DialogContent><DialogActions><Button onClick={() => setHelp(false)}>Close</Button></DialogActions></Dialog>
     <DashboardTour ready={nativeRevision > 0 && !loading && view === 0} open={tourOpen} setOpen={setTourOpen} />

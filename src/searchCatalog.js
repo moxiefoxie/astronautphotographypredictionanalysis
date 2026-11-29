@@ -1,6 +1,7 @@
 import { loadNativeCatalog, nativePhotoList, loadNativePhoto } from './nativeCatalog';
 import { enrichPhoto, nasaPhotoURL } from './photoMetadata';
 import { readCompressedJSON } from './staticCatalogIO';
+import { timelapsePhotoIds } from './photoContext';
 
 const base = '/catalog/search-20261129';
 let manifest, catalogPromise, worker, serial = 0;
@@ -45,6 +46,11 @@ export function loadSearchCatalog() {
 }
 export async function searchPhotos(filters, options = {}) {
   await loadSearchCatalog();
+  if (filters.timelapse) {
+    const ids = await timelapsePhotoIds(filters.timelapse);
+    const wanted = options.ids ? new Set(options.ids) : null;
+    options = {...options, ids:wanted ? ids.filter(id=>wanted.has(id)) : ids};
+  }
   const result = await call('query', {filters, options});
   return {...result, items:result.items.map(p => ({...p, johann:native.get(p.id)?.johann}))};
 }
@@ -72,7 +78,7 @@ export async function loadSearchPhoto(id, signal) {
       water_fraction:p.water_fraction, cloud_percent:p.cloud_fraction == null ? null : p.cloud_fraction*100,
       sun_elevation:p.solar_elevation_at_center_deg, catalog_source:manifest.source.name,
       catalog_fetched_at:manifest.source.snapshot_date},
-    limitations:'Metadata-only catalog record. No model prediction or satellite matchup is published for this photo. Source geolocation and water/cloud estimates are not independently validated.',
+    limitations:'Metadata-only catalog record. No model prediction or quality-screened satellite overlay is published for this photo. A separate catalog candidate may be shown in the timelapse context. Source geolocation and water/cloud estimates are not independently validated.',
     preview:{caption:'NASA source photograph · full frame; footprint describes the catalog crop'}});
 }
 export function exportSearchSummary(p) {
