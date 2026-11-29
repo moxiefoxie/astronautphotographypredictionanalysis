@@ -5,9 +5,9 @@ const storageKey = 'appa-dashboard-tour-v1';
 const steps = [
   ['error', 'Choose an acceptable error', 'Enter a maximum error, such as 25%, and choose chlorophyll-a, Kd(490), or both. We average absolute percentage differences from satellite measurements over matching regions. Both means each target must pass. Leave the limit blank to see all results.'],
   ['results', 'Select a photograph', 'Choose a thumbnail to open its analysis. Previous and Next let you browse the rest of the matching photographs.'],
-  ['predictions', 'Read the numbers', 'Choose chlorophyll-a or Kd(490) to switch both overlays. The pixel range and satellite footprint mean summarize different areas. The matched-region error below them is the comparison used by the filter; expand its explanation to see the calculation and regional means.'],
-  ['overlays', 'Compare the overlays', 'The predicted and satellite overlays appear beside the metadata table. Inspect a pixel or satellite cell, change opacity, or show the photo alone. Shared color scales help comparison, but matching colors do not establish pixel accuracy.'],
-  ['export', 'Keep your findings', 'Export every matching result, or save the entire search to your collection. Individual-photo actions are below its analysis. Collections stay in this browser, and exports include NASA photo links. You can reopen this walkthrough with Take a tour.'],
+  ['filters', 'Choose prediction coverage', 'Use Prediction maps to show all 100,000 photos, the 5,000 map-enabled photos, or the 95,000 metadata-only photos. Location method distinguishes Earthmatch-verified coordinates from orbital estimates.'],
+  ['location', 'Filter by location', 'Open the location filter to draw a bounding box or search within a radius. Filters use photo centers; footprints describe catalog crops and are not independently validated.'],
+  ['export', 'Keep your findings', 'Export metadata for every matching result, or save up to 500 photos to your collection. Individual-photo actions are below its analysis. Collections stay in this browser, and exports include NASA photo links. You can reopen this walkthrough with Take a tour.'],
 ];
 
 export default function DashboardTour({ ready, open, setOpen }) {

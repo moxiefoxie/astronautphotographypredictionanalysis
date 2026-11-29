@@ -1,5 +1,8 @@
 # Astronaut Photography Prediction & Analysis
 
+**100,000-photo catalog (29 November 2026):** searchable photo IDs, missions, dates, named waters, location methods, radius and bounding-box filters. Exactly the existing 5,000 photos retain on-demand prediction maps; the other 95,000 are explicitly metadata-only. The expansion uses a saved local export and static hosting, with no Supabase queries or uploads. See [100,000-photo release notes](docs/searchable-100000-2026-11-29.md).
+
+
 **Latest local release (12 November 2026):** 2,275 native-pixel photo overlays, paired satellite comparisons, matched-region percentage-error filtering, full-search exports, and a first-visit tutorial. The public release requires hosting the 9.24 GB overlay package and setting `VITE_NATIVE_CATALOG_BASE`; see [current deployment requirements](docs/deployment.md). The historical sample and API setup below remain as reference.
 
 An API-connected research dashboard built from the existing Vercel prototype. The verified local dataset contains 9,801 real astronaut photos: the 2,130-photo original benchmark plus 7,671 Mediterranean test photos from Johann’s catalog exports. Together they provide 19,602 frozen chlorophyll-a/Kd(490) estimates and 4,754 quality-masked MODIS Aqua Level-2 matchups; 5,047 Mediterranean photos are explicitly inference-only. Additional inference runs append results rather than replacing the benchmark.
