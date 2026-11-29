@@ -42,6 +42,8 @@ try {
   const { satelliteReference } = await server.ssrLoadModule('/src/PredictionSummary.jsx');
   assert.equal(satelliteReference({predictions:{chlor_a:{value:9,satellite:{targets:{chlor_a:{value:.31}}}}}}, 'chlor_a').value, .31);
   assert.equal(satelliteReference({predictions:{}}, 'kd_490'), undefined);
+  const { imageSource } = await server.ssrLoadModule('/src/photoImages.js');
+  assert.equal(imageSource({id:'ISS999-E-1',metadata:{},predictions:{},native_overlay:{assets:{photo:'/native-scaleup/assets/new.jpg'}}}),'/native-scaleup/assets/new.jpg');
   const { loadNativeCatalog, nativePhotoList, loadNativePhoto, withinSatelliteError } = await server.ssrLoadModule('/src/nativeCatalog.js');
   const agreement = {targets:{chlor_a:{mean_absolute_percentage_error:25},kd_490:{mean_absolute_percentage_error:30}}};
   assert.equal(withinSatelliteError(agreement, {maxError:'25',errorTarget:'chlor_a'}), true);
@@ -58,13 +60,16 @@ try {
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   let detailReads=0;
   globalThis.fetch = async url => {
+    if(url.endsWith('/catalog/johann-5000.json'))return {ok:true,json:async()=>({schema:'appa-johann-metadata-v1',photos:{}})};
     if(url.endsWith('/index.json'))return {ok:true,json:async()=>({schema:'appa-native-catalog-v1',run:{state:'running'},photos:[
-      {id:detail.id,split:'train',mission:'ISS999',captured_at:'2025-01-01',latitude:0,longitude:0,entry:{satellite_agreement:agreement,detail_url:'/native-scaleup/details/test.json',detail_sha256:digest}},
+      {id:detail.id,split:'train',mission:'ISS999',captured_at:'2025-01-01',latitude:0,longitude:0,has_satellite:true,entry:{satellite_agreement:agreement,detail_url:'/native-scaleup/details/test.json',detail_sha256:digest}},
       {id:'ISS999-E-2',split:'validation',mission:'ISS999',captured_at:'2025-01-02',latitude:0,longitude:0,entry:{detail_url:'/native-scaleup/details/corrupt.json',detail_sha256:'bad'}}]})};
     detailReads++;return {ok:true,arrayBuffer:async()=>bytes.buffer};
   };
   await loadNativeCatalog();
   assert.equal(nativePhotoList({}).total,2,'Latest catalog excludes older pilot photos');
+  assert.deepEqual(nativePhotoList({satellite:'true'}).items.map(p=>p.id),[detail.id]);
+  assert.deepEqual(nativePhotoList({satellite:'false'}).items.map(p=>p.id),['ISS999-E-2']);
   assert.equal(nativePhotoList({maxError:'30',errorTarget:'both'}).total,1);
   assert.equal(nativePhotoList({maxError:'25',errorTarget:'both'}).total,0);
   assert.equal(detailReads,0,'Catalog must not preload every photo detail');
@@ -77,5 +82,25 @@ try {
   const exported=await collectAnalyses([detail.id],loadNativePhoto);
   assert.equal(exported[0].id,detail.id);
   assert.match(exported[0].original_url,/mission=ISS999/);
+  const {withJohannMetadata, matchesSourceFilters, footprintRing} = await server.ssrLoadModule('/src/johannMetadata.js');
+  const source={location_source:'earthmatch_verified',center_lon:179,named_water_features:[{name:'Pacific Ocean'}],corners_latlon:[[1,179],[1,-179],[-1,-179],[-1,179]]};
+  const merged=withJohannMetadata({...detail,latitude:4,longitude:5}, {fetched_at:'2026-11-29',photos:{[detail.id]:source}});
+  assert.equal(merged.latitude,4,'Preserve frozen input coordinates');
+  assert.equal(merged.predictions,detail.predictions,'Preserve frozen predictions');
+  assert.equal(matchesSourceFilters(merged,{waterName:'Pacific Ocean'}),true);
+  assert.equal(matchesSourceFilters(merged,{waterName:'Atlantic Ocean'}),false);
+  assert.equal(matchesSourceFilters(merged,{locationSource:'orbital_estimate'}),false);
+  assert.equal(matchesSourceFilters(detail,{locationSource:'earthmatch_verified'}),false);
+  assert.deepEqual(footprintRing(merged),[[1,179],[1,181],[-1,181],[-1,179]]);
+  assert.equal(footprintRing({johann:{...source,corners_latlon:[[null,0]]}}),null);
+  const {compareColor,normalize}=await server.ssrLoadModule('/src/colorComparison.js');
+  const comparison=compareColor(new Float32Array([-1,0,1,NaN]),new Uint8ClampedArray([0,0,0,255,128,128,128,255,255,255,255,255,255,0,0,255]));
+  assert.equal(comparison.count,3,'Exclude invalid model pixels from both statistics');
+  assert.ok(comparison.correlation>.999);
+  assert.equal(normalize(NaN,[0,1]),null);
+  assert.equal(normalize(4,[4,4]),.5);
+  assert.equal(normalize(0,[-1,1]),.5);
+  assert.equal(compareColor(new Float32Array([1,1]),new Uint8ClampedArray(8)).correlation,null);
+  assert.throws(()=>compareColor(new Float32Array(2),new Uint8ClampedArray(4)),/dimensions/);
   console.log('Passed: radius/bounds, date line, poles, missing coordinates, precision, complete paginated exports, NASA links export failures, shared overlay scales and satellite reference values.');
 } finally { globalThis.fetch=originalFetch; await server.close(); }

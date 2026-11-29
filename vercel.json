@@ -2,6 +2,34 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://appa-api.vercel.app/api/:path*" }
+    {
+      "source": "/map-api/:path*",
+      "destination": "https://provider-full-arbitration-chargers.trycloudflare.com/map-api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://appa-api.vercel.app/api/:path*"
+    }
+  ],
+  "buildCommand": "VITE_NATIVE_CATALOG_BASE=/native-scaleup/native-20261129 npm run build",
+  "headers": [
+    {
+      "source": "/native-scaleup/native-20261129/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/catalog/johann-5000.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
   ]
 }

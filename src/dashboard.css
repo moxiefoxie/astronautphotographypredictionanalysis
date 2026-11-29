@@ -162,3 +162,10 @@ footer { padding: 32px 0; font-size: 11px; color: #71839b; }
 .dashboard-tour .MuiDialog-paper { margin: 20px; box-shadow: 0 12px 60px #172b4d55; }
 .collection-photo:disabled { opacity: .6; cursor: default; }
 @media (max-width: 600px) { .dashboard-tour .MuiDialog-paper { margin: 10px; width: calc(100% - 20px); } .satellite-error-filter .MuiTextField-root { width: 100%; } }
+
+.color-comparison{margin-top:24px;padding-top:20px;border-top:1px solid #dce3ec}
+.color-comparison-panels{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.color-comparison figure{margin:0;min-width:0}
+.color-comparison figcaption{font-size:13px;font-weight:700;min-height:40px}
+.color-comparison-panels canvas{width:100%;height:auto;background:#dce3ec;image-rendering:pixelated}
+@media(max-width:700px){.color-comparison-panels{grid-template-columns:1fr}.color-comparison figcaption{min-height:0;margin-bottom:6px}}

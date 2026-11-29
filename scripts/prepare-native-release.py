@@ -18,13 +18,23 @@ def encode(value):
     return json.dumps(value, allow_nan=False, separators=(',', ':')).encode()
 
 
-def prepare(source, output, base):
-    if urlparse(base).scheme != 'https' or not urlparse(base).netloc:
-        raise ValueError('An HTTPS object-storage prefix is required')
+def prepare(source, output, base, map_service=None):
+    def hosted_url(value):
+        parsed = urlparse(value)
+        return (parsed.scheme == 'https' and bool(parsed.netloc)) or (
+            value.startswith('/') and not value.startswith('//') and
+            not parsed.scheme and not parsed.netloc and '..' not in value.split('/') and
+            not parsed.query and not parsed.fragment)
+    if not hosted_url(base):
+        raise ValueError('An HTTPS or same-origin asset prefix is required')
     base = base.rstrip('/')
+    if map_service and not hosted_url(map_service):
+        raise ValueError('An HTTPS or same-origin map-service URL is required')
     index = json.loads((source / 'release/index.json').read_text())
     if index['schema'] != 'appa-native-catalog-v1' or index['run']['state'] != 'complete':
         raise ValueError('Only a complete, verified catalog may be published')
+    if index['run'].get('map_delivery') == 'on_demand' and not map_service:
+        raise ValueError('An HTTPS map-service URL is required for an on-demand release')
     old_base = index['run']['asset_base_url'].rstrip('/')
     files = {}
     receipts = {}
@@ -55,7 +65,9 @@ def prepare(source, output, base):
     photos = []
     for summary in index['photos']:
         receipt = receipts[summary['id']]
-        for asset in receipt['files'].values():
+        for name, asset in receipt['files'].items():
+            if map_service and name in {'values.f32', 'predictions.npz'}:
+                continue
             path = source / 'assets' / asset['file']
             if path.stat().st_size != asset['bytes']:
                 raise ValueError('Asset size differs from verified receipt')
@@ -69,6 +81,10 @@ def prepare(source, output, base):
         if digest(raw) != entry['detail_sha256']:
             raise ValueError('Detail checksum differs from catalog')
         detail = rewrite(json.loads(raw))
+        if map_service:
+            detail['native_overlay']['map_service'] = map_service.rstrip('/')
+            for name in ['values', 'values_sha256', 'download']:
+                detail['native_overlay']['assets'].pop(name, None)
         if detail['id'] != summary['id']:
             raise ValueError('Detail identity differs from catalog')
         raw = encode(detail)
@@ -78,15 +94,29 @@ def prepare(source, output, base):
         path.write_bytes(raw)
         add(path, key)
         photo = rewrite(summary)
+        if map_service:
+            photo['entry']['map_service'] = map_service.rstrip('/')
+            for name in ['values', 'values_sha256', 'download']:
+                photo['entry']['assets'].pop(name, None)
         photo['entry'].update(detail_url=f'{base}/{key}', detail_sha256=digest(raw))
         photos.append(photo)
-    run = {**index['run'], 'asset_base_url': base}
-    for key, value in [('run.json', run), ('index.json', {**index, 'run': run, 'photos': photos})]:
-        path = output / key
-        path.write_bytes(encode(value))
-        add(path, key)
+    run = {**index['run'], 'asset_base_url': base, 'map_delivery': 'on_demand' if map_service else 'precomputed'}
+    for _ in range(4):
+        for key, value in [('run.json', run), ('index.json', {**index, 'run': run, 'photos': photos})]:
+            path = output / key
+            path.write_bytes(encode(value))
+            add(path, key)
+        total = sum(f['bytes'] for f in files.values())
+        if run.get('output_bytes') == total:
+            break
+        run['output_bytes'] = total
     manifest = {'base_url': base, 'photos': len(photos), 'total_bytes': sum(f['bytes'] for f in files.values()),
+                'map_delivery': run['map_delivery'],
                 'publish_last': 'index.json', 'files': list(files.values())}
+    contract_path = source / 'contract.json'
+    cap = json.loads(contract_path.read_text()).get('resources', {}).get('hosted_package_max_bytes') if contract_path.exists() else None
+    if cap is not None and manifest['total_bytes'] > cap:
+        raise ValueError(f'Release exceeds its {cap:,}-byte hosting budget')
     (output / 'upload-manifest.private.json').write_bytes(encode(manifest))
     print(json.dumps({k: v for k, v in manifest.items() if k != 'files'} | {'objects': len(files)}))
 
@@ -96,5 +126,6 @@ if __name__ == '__main__':
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--base-url', required=True)
+    parser.add_argument('--map-service-url', help='HTTPS service prefix ending in /map-api; excludes bulk pixel arrays')
     args = parser.parse_args()
-    prepare(args.source, args.output, args.base_url)
+    prepare(args.source, args.output, args.base_url, args.map_service_url)

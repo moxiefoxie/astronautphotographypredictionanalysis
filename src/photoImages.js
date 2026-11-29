@@ -15,6 +15,7 @@ export function thumbnailSource(id) {
 }
 
 export function imageSource(photo) {
+  if (photo.native_overlay?.assets?.photo) return photo.native_overlay.assets.photo;
   if (photo.metadata?.input_contract === 'high-density-20261109' && native[photo.id]) return native[photo.id].assets.photo;
   return samplePreview(photo)?.url || (photo.preview?.available
     ? `${API_BASE}/api/input-assets/${photo.preview.asset_id}/image`

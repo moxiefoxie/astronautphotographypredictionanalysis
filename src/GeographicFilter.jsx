@@ -3,6 +3,7 @@ import { Alert, Button, MenuItem, Stack, TextField, Typography } from '@mui/mate
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { emptyGeography, geographicError, geographicKeys } from './geography';
+import { footprintRing } from './johannMetadata';
 
 const hasLocation = p => [p.latitude, p.longitude].every(v => v != null && v !== '' && Number.isFinite(Number(v))) && Math.abs(Number(p.latitude)) <= 90 && Math.abs(Number(p.longitude)) <= 180;
 const shapeStyle = { color: '#1769e0', weight: 2, fillOpacity: 0.1, interactive: false };
@@ -45,6 +46,13 @@ function LocationMap({ draft, photos, selectedId, drawing, onBox, onCorner, fitR
     for (const p of photos) {
       const selected = p.id === selectedId;
       const label = document.createElement('span'); label.textContent = p.id;
+      const ring = footprintRing(p);
+      if (ring) {
+        const footprintLabel = document.createElement('span');
+        footprintLabel.textContent = `${p.id} · source footprint · ${p.johann.location_source.replaceAll('_', ' ')}`;
+        L.polygon(ring, {color:selected?'#c75b12':'#1769e0',weight:selected?3:1,
+          fillOpacity:selected ? .16 : .04,interactive:!drawing}).bindTooltip(footprintLabel).addTo(markers);
+      }
       L.circleMarker([Number(p.latitude), Number(p.longitude)], {
         radius: selected ? 7 : 5, color: '#fff', weight: 2, fillColor: selected ? '#c75b12' : '#1769e0', fillOpacity: 1,
         interactive: !drawing, bubblingMouseEvents: true,
@@ -54,7 +62,7 @@ function LocationMap({ draft, photos, selectedId, drawing, onBox, onCorner, fitR
   }, [photos, selectedId, drawing]);
   useEffect(() => {
     if (drawing) return;
-    if (photos.length) map.current.fitBounds(photos.map(p => [Number(p.latitude), Number(p.longitude)]), { padding: [35,35], maxZoom: 7 });
+    if (photos.length) map.current.fitBounds(photos.flatMap(p => footprintRing(p) || [[Number(p.latitude), Number(p.longitude)]]), { padding: [35,35], maxZoom: 7 });
   }, [photos, fitRequest]);
   useEffect(() => {
     const m = map.current;
@@ -102,6 +110,7 @@ export default function GeographicFilter({ filters, photos = [], selectedId, onA
       <Typography role="status" variant="body2" sx={{ mb: 1 }}>{drawing ? firstCorner ? 'Click the opposite corner to finish the box. Esc cancels.' : 'Click the first corner on the map. Esc cancels.' : mode === 'radius' ? 'Enter a center latitude, longitude, and radius, then apply the location filter.' : draft.south !== '' && !geographicError(draft) ? 'Box ready. Choose Apply location filter to update the results.' : 'Pan or zoom to an area, then choose Draw bounding box or enter coordinates above.'}</Typography>
       <LocationMap draft={draft} photos={points} selectedId={selectedId} drawing={drawing} onCorner={setFirstCorner} fitRequest={fitRequest} onBox={box => { setDraft(box); stopDrawing(); }} />
       <div className="geographic-map-legend"><span><i />{points.length} of {photos.length} shown photos have locations</span><span><i className="selected-photo-dot" />Selected photo</span></div>
+      <Typography variant="caption">Outlines: Johann’s source footprints for this page of results. Earthmatch verified describes the source method; registration is not independently validated. Filters use photo centers, not footprint intersections. Footprints do not define validated pixel accuracy.</Typography>
       <Stack direction="row" sx={{ gap: 1, mt: 2, flexWrap: 'wrap' }}>
         <Button variant="contained" onClick={() => { const message = geographicError(draft); setError(message); if (!message) onApply(Object.fromEntries(geographicKeys.map(k => [k, draft[k] ?? '']))); }} disabled={drawing}>Apply location filter</Button>
         <Button onClick={() => { setDraft(emptyGeography); setError(''); stopDrawing(); onApply(emptyGeography); setFitRequest(n => n+1); }}>Clear location filter</Button>

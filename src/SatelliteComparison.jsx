@@ -33,7 +33,7 @@ function Matrix({ grid, range, opacity = 1, selected, onSelect }) {
 }
 
 export function useSatelliteMatrix(photo) {
-  const entry = photo.native_overlay?.satellite || index[photo.id], preview = samplePreview(photo);
+  const entry = photo.native_overlay ? photo.native_overlay.satellite : index[photo.id], preview = samplePreview(photo);
   const [data,setData] = useState(null), [error,setError] = useState('');
   useEffect(() => {
     if (!entry) return;
