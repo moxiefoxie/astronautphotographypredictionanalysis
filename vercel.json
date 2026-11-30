@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/map-api/:path*",
-      "destination": "https://provider-full-arbitration-chargers.trycloudflare.com/map-api/:path*"
+      "destination": "https://johns-northwest-bug-blacks.trycloudflare.com/map-api/:path*"
     },
     {
       "source": "/api/:path*",
