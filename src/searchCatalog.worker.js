@@ -1,11 +1,13 @@
 import { createSearchIndex, querySearch } from './searchIndex.js';
 import { readCompressedJSON } from './staticCatalogIO.js';
+import { loadSatelliteFilter } from './satelliteFilter.js';
 let index;
 self.onmessage = async ({data}) => {
   try {
     let result;
     if (data.type === 'init') {
-      index = createSearchIndex(await readCompressedJSON(data.base, data.manifest.index), data.manifest, data.nativePhotos);
+      const [packed, satellite] = await Promise.all([readCompressedJSON(data.base, data.manifest.index), loadSatelliteFilter()]);
+      index = createSearchIndex(packed, data.manifest, data.nativePhotos, satellite);
       result = index.facets;
     } else {
       if (!index) throw new Error('Search catalog is still loading.');

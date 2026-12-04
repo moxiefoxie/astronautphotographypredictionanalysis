@@ -53,6 +53,8 @@ footer { padding: 32px 0; font-size: 11px; color: #71839b; }
 @media (max-width: 800px) { .app-shell { padding: 0 15px; } header { flex-wrap: wrap; } .header-actions { margin-left: 0; } .intro { flex-direction: column; gap: 20px; } .totals { gap: 32px; } .workspace, .runs-grid { display: flex; flex-direction: column; } .results, .analysis, .context { width: 100%; } .result-list { max-height: 255px; } .main-image { height: 280px; }  .estimate { padding: 13px; } .estimate-value { font-size: 25px; } .estimates { gap: 8px; } }
 
 .filter-bar > * { min-width: 0 !important; width: 100%; }
+.filter-bar > .satellite-match-filter { grid-column: span 2; }
+@media (max-width: 500px) { .filter-bar > .satellite-match-filter { grid-column: 1 / -1; } }
 .overlay-stage { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #101c2a; }
 .overlay-stage > img:first-child { display: block; width: 100%; height: auto; }
 .overlay-stage .heatmap-layer, .region-layer { position: absolute; inset: 0; width: 100%; height: 100%; }

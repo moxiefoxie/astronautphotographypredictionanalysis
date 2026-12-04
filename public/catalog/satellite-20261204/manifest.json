@@ -1,0 +1,17 @@
+{
+  "schema": "appa-satellite-filter-manifest-v1",
+  "count": 100000,
+  "counts": {
+    "none": 49908,
+    "catalog_candidate": 47817,
+    "quality_screened": 2275
+  },
+  "index": {
+    "file": "status-be62daaa365ddd7f.bin",
+    "sha256": "be62daaa365ddd7f8cddc7a57ad13677bcde3657bf2e648ae73b681d9f2aed4a",
+    "bytes": 2752
+  },
+  "context_manifest_sha256": "360f7e7dd32ad1ebc31d5a167fdb47af7b580ac175f00f07291d8be82414ce5c",
+  "native_index_sha256": "47f4ba73569e4ef11f38fdb26f39f9f46e302e755c976a36dd5aeb78512d1e00",
+  "note": "Quality-screened references take precedence over catalog candidates. No saved match does not imply no satellite coverage."
+}
