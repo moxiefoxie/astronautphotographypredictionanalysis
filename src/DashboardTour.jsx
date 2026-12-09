@@ -3,14 +3,14 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography }
 
 const storageKey = 'appa-dashboard-tour-v1';
 const steps = [
-  ['error', 'Choose an acceptable error', 'Enter a maximum error, such as 25%, and choose chlorophyll-a, Kd(490), or both. We average absolute percentage differences from satellite measurements over matching regions. Both means each target must pass. Leave the limit blank to see all results.'],
   ['results', 'Select a photograph', 'Choose a thumbnail to open its analysis. Previous and Next let you browse the rest of the matching photographs.'],
+  ['error', 'Choose an acceptable error', 'Enter a maximum error, such as 25%, and choose chlorophyll-a, Kd(490), or both. We average absolute percentage differences from satellite measurements over matching regions. Both means each target must pass. Leave the limit blank to see all results.'],
   ['filters', 'Choose prediction coverage', 'Use Prediction maps to show all 100,000 photos, the 5,000 map-enabled photos, or the 95,000 metadata-only photos. Location method distinguishes Earthmatch-verified coordinates from orbital estimates.'],
   ['location', 'Filter by location', 'Open the location filter to draw a bounding box or search within a radius. Filters use photo centers; footprints describe catalog crops and are not independently validated.'],
   ['export', 'Keep your findings', 'Export metadata for every matching result, or save up to 500 photos to your collection. Individual-photo actions are below its analysis. Collections stay in this browser, and exports include NASA photo links. You can reopen this walkthrough with Take a tour.'],
 ];
 
-export default function DashboardTour({ ready, open, setOpen }) {
+export default function DashboardTour({ ready, open, setOpen, revealFilters }) {
   const [step, setStep] = useState(0);
   const checked = useRef(false);
   useEffect(() => {
@@ -25,13 +25,15 @@ export default function DashboardTour({ ready, open, setOpen }) {
     if (!open) return;
     const target = document.querySelector(`[data-tour="${steps[step][0]}"]`);
     if (!target) return;
+    if (target.closest('#advanced-filters')) revealFilters(true);
     target.classList.add('tour-highlight');
-    target.scrollIntoView({ block: 'start', behavior: 'instant' });
-    return clearHighlight;
-  }, [open, step]);
+    const frame = requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    return () => { cancelAnimationFrame(frame); clearHighlight(); };
+  }, [open, step, revealFilters]);
   function finish() {
     try { localStorage.setItem(storageKey, 'seen'); } catch { /* Still closes for this session. */ }
     setOpen(false);
+    revealFilters(false);
   }
   return <Dialog open={open} onClose={finish} aria-labelledby="tour-title" aria-describedby="tour-description" className="dashboard-tour" maxWidth="xs" fullWidth slotProps={{ transition: { onExited: () => setStep(0) }, backdrop: { sx: { backgroundColor: 'rgba(18,35,59,.16)' } } }}>
     <DialogTitle id="tour-title"><Typography component="span" variant="overline" sx={{ display: 'block' }}>Quick tour · {step + 1} of {steps.length}</Typography>{steps[step][1]}</DialogTitle>

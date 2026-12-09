@@ -172,7 +172,7 @@ footer { padding: 32px 0; font-size: 11px; color: #71839b; }
 .color-comparison-panels canvas{width:100%;height:auto;background:#dce3ec;image-rendering:pixelated}
 @media(max-width:700px){.color-comparison-panels{grid-template-columns:1fr}.color-comparison figcaption{min-height:0;margin-bottom:6px}}
 
-.catalog-photo-layout {display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:24px;align-items:start;}
+.catalog-photo-layout {display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:24px;align-items:start;}
 .catalog-source-photo {display:block;width:100%;max-height:650px;object-fit:contain;background:#edf1f6;border-radius:12px;}
 .result-map-status {color:#17654a;font-weight:700;}
 .result-catalog-status {color:#586578;}
@@ -208,3 +208,39 @@ footer { padding: 32px 0; font-size: 11px; color: #71839b; }
 .context-source dd {margin:0;overflow-wrap:anywhere;}
 .context-source p {line-height:1.6;}
 @media(max-width:600px){.context-chain{grid-template-columns:1fr}.context-source dl{grid-template-columns:1fr;gap:4px}.context-source dd{margin-bottom:10px}.sequence-frame{flex-basis:116px;}}
+
+/* Put photographs in the opening view; detailed controls stay one click away. */
+header { padding: 14px 0; }
+.catalog-summary { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 0 4px; font-size: 13px; color: #536079; }
+.catalog-summary strong { color: #142642; }
+.search-toolbar { display: grid; grid-template-columns: minmax(180px, 280px) minmax(180px, 250px) auto 1fr; align-items: center; gap: 12px; padding: 14px; border: 1px solid #dce4ee; border-radius: 12px; background: white; }
+.search-toolbar > * { min-width: 0 !important; }
+.search-toolbar > button { min-height: 40px; white-space: nowrap; }
+.search-result-count { text-align: right; color: #536079; }
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+.active-filters .MuiChip-root { max-width: 100%; }
+.advanced-filters { padding: 16px; margin-top: 10px; border: 1px solid #dce4ee; border-radius: 12px; background: white; }
+.advanced-filters[hidden] { display: none; }
+.filter-panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.advanced-filters .filter-bar { border: 0; padding: 4px 0 0; margin-bottom: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.advanced-filters .satellite-error-filter { background: #f7f9fc; margin: 12px 0; }
+.advanced-filters .geographic-filter { margin-bottom: 0; }
+.photo-context-details { margin-top: 20px; padding-top: 16px; border-top: 1px solid #dce4ee; font-size: 14px; }
+.photo-context-details > summary { padding: 5px 0; }
+.photo-context-details .photo-context { margin: 18px 0 0; padding-bottom: 0; border: 0; }
+@media (min-width: 801px) { .result-list { max-height: calc(100vh - 385px); min-height: 220px; } }
+@media (max-width: 800px) {
+  header { gap: 10px; padding: 12px 0; }
+  header > div:nth-child(2) { flex: 1; min-width: 0; }
+  header h1 { font-size: 17px !important; }
+  .header-actions { width: 100%; }
+  .header-actions { gap: 6px; }
+  .header-actions > .MuiChip-root { display: none; }
+  .search-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px; gap: 12px 8px; }
+  .search-toolbar > .MuiTextField-root { grid-column: 1 / -1; }
+  .search-result-count { grid-column: 1 / -1; text-align: left; }
+  .workspace > .analysis { order: -1; }
+  .workspace > .results { order: 0; }
+  .workspace > .context { order: 1; }
+  .workspace .result-list { max-height: 300px; }
+}
