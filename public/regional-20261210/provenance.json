@@ -1,0 +1,42 @@
+{
+  "photos": 863,
+  "regions": 19858,
+  "source_predictions_sha256": "da2d28337cebf3532109fb6d7f1aec7fd0693cad45aa34410755badb3a180ef0",
+  "source_regions_sha256": "b0e77b89a3bdce5f4a8e6acd553e00879dd80ab537097a9658a0237f08881ae9",
+  "checkpoints": {
+    "chlor_a": "e1a4541774222c4f27462fc202de24eff40c354cc173dcf0927b508c3ad20190",
+    "kd_490": "58a4e1d5f0474866400c118197475619bdb79cc42b85e58b798316586cd03ce6"
+  },
+  "max_jpeg_mean_absolute_channel_difference": 2.13486730421005,
+  "all_source_hashes_and_dimensions_verified": true,
+  "omitted_without_archived_display_support": [
+    "ISS053-E-103643",
+    "ISS053-E-103644",
+    "ISS053-E-103646",
+    "ISS053-E-103647",
+    "ISS053-E-103648",
+    "ISS053-E-103650",
+    "ISS053-E-103651",
+    "ISS053-E-103652",
+    "ISS053-E-103654",
+    "ISS065-E-134374",
+    "ISS065-E-134386",
+    "ISS065-E-134390",
+    "ISS065-E-134391",
+    "ISS065-E-134546",
+    "ISS065-E-134547",
+    "ISS065-E-134548",
+    "ISS065-E-134549",
+    "ISS065-E-134551",
+    "ISS065-E-134552",
+    "ISS065-E-134556",
+    "ISS065-E-134559",
+    "ISS065-E-134563",
+    "ISS065-E-134565",
+    "ISS065-E-134566",
+    "ISS065-E-134567",
+    "ISS065-E-134569",
+    "ISS065-E-134570"
+  ],
+  "archive_regions": 20594
+}

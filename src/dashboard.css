@@ -244,3 +244,8 @@ header { padding: 14px 0; }
   .workspace > .context { order: 1; }
   .workspace .result-list { max-height: 300px; }
 }
+
+.regional-canvas { display:block; width:100%; height:auto; border-radius:10px; cursor:crosshair; }
+.spatial-prediction select { margin:12px 0; padding:9px; border:1px solid #b8c7df; border-radius:7px; background:white; color:#172d50; }
+.regional-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; }
+@media (max-width: 800px) { .regional-comparison { grid-template-columns:minmax(0,1fr); } }

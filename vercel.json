@@ -4,7 +4,7 @@
   "rewrites": [
     {
       "source": "/map-api/:path*",
-      "destination": "https://suggestions-fur-myspace-newton.trycloudflare.com/map-api/:path*"
+      "destination": "https://remote-hiking-mayor-normal.trycloudflare.com/map-api/:path*"
     },
     {
       "source": "/api/:path*",

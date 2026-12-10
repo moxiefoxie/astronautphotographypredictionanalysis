@@ -1,4 +1,5 @@
 import { loadNativeCatalog, nativePhotoList, loadNativePhoto } from './nativeCatalog';
+import regionalIndex from './regional-index.json';
 import { enrichPhoto, nasaPhotoURL } from './photoMetadata';
 import { readCompressedJSON } from './staticCatalogIO';
 import { timelapsePhotoIds } from './photoContext';
@@ -39,7 +40,7 @@ export function loadSearchCatalog() {
       captured_at:p.captured_at, latitude:p.latitude, longitude:p.longitude, split:p.split,
       location_source:p.johann?.location_source, water_names:p.johann?.named_water_features?.map(f => f.name),
       water_fraction:p.johann?.water_fraction, cloud_fraction:p.johann?.cloud_fraction,
-      sun_elevation:p.johann?.solar_elevation_at_center_deg, satellite_agreement:p.entry?.satellite_agreement}))});
+      sun_elevation:p.johann?.solar_elevation_at_center_deg, regional:regionalIndex[p.id], satellite_agreement:p.entry?.satellite_agreement}))});
     return {...run, ...facets, source:manifest.source, built_at:manifest.built_at};
   })().catch(error => { catalogPromise = null; worker?.terminate(); throw error; });
   return catalogPromise;
@@ -83,5 +84,5 @@ export async function loadSearchPhoto(id, signal) {
 }
 export function exportSearchSummary(p) {
   const {shard, johann, satellite_agreement, ...summary} = p;
-  return {...summary, original_url:nasaPhotoURL(p.id)};
+  return {...summary, pixel_model_split:summary.split, original_url:nasaPhotoURL(p.id)};
 }

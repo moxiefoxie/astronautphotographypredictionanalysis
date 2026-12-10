@@ -10,7 +10,7 @@ export function createSearchIndex(packed, manifest, nativePhotos, satelliteRelea
     const native = maps.get(id);
     return { id, captured_at: native?.captured_at || new Date(epoch * 1000).toISOString(),
       latitude: native?.latitude ?? latitude, longitude: native?.longitude ?? longitude,
-      mission: id.split('-')[0], shard, map_available: Boolean(native), split: native?.split || '',
+      mission: id.split('-')[0], shard, regional: native?.regional || null, map_available: Boolean(native), split: native?.split || '',
       location_source: native?.location_source || manifest.locations[location],
       water_names: native?.water_names || waterIds.map(i => manifest.waters[i]),
       water_fraction: native?.water_fraction ?? water, cloud_fraction: native?.cloud_fraction ?? cloud,
@@ -40,7 +40,8 @@ export function querySearch(index, filters = {}, {offset = 0, limit = 30, all = 
     if (q && !p.id.includes(q) || filters.mission && p.mission !== filters.mission ||
         filters.waterName && !p.water_names.includes(filters.waterName) ||
         filters.locationSource && p.location_source !== filters.locationSource ||
-        filters.split && p.split !== filters.split ||
+        filters.split && (filters.mapAvailability === 'regional' ? p.regional?.split : p.split) !== filters.split ||
+        filters.mapAvailability === 'regional' && !p.regional ||
         filters.mapAvailability === 'maps' && !p.map_available ||
         filters.mapAvailability === 'metadata' && p.map_available ||
         filters.satelliteMatch === 'matched' && p.satellite_match === 'none' ||
@@ -51,7 +52,8 @@ export function querySearch(index, filters = {}, {offset = 0, limit = 30, all = 
       const maximum = Number(filters.maxError);
       const targets = !filters.errorTarget || filters.errorTarget === 'both' ? ['chlor_a','kd_490'] : [filters.errorTarget];
       if (!Number.isFinite(maximum) || maximum < 0 || !targets.every(t => {
-        const value = p.satellite_agreement?.targets?.[t]?.mean_absolute_percentage_error;
+        const agreement = filters.mapAvailability === 'regional' ? p.regional?.agreement : p.satellite_agreement;
+        const value = agreement?.targets?.[t]?.mean_absolute_percentage_error;
         return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= maximum;
       })) return false;
     }
