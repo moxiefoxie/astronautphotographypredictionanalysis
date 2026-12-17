@@ -15,7 +15,7 @@ const units = { chlor_a:'mg/m³', kd_490:'m⁻¹' };
 const stops = [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
 const fmt = n => Number(n).toLocaleString(undefined,{maximumSignificantDigits:1});
 
-export default function NativeOverlay({photo, metadata, timelapse}) {
+export default function NativeOverlay({photo, metadata, timelapse, onOpenRegional}) {
   const satellite = useSatelliteMatrix(photo);
   const entry = nativeEntries[photo.id], canvas = useRef(null);
   const [data,setData]=useState(null), [error,setError]=useState(''), [target,setTarget]=useState('chlor_a');
@@ -52,7 +52,13 @@ export default function NativeOverlay({photo, metadata, timelapse}) {
         <section className="comparison-panel predicted-overlay" aria-label="Predicted overlay">
     <div className="map-frame">
       <div className="comparison-panel-heading"><Typography component="h4" fontWeight={800}>Predicted overlay</Typography><Typography variant="caption">{names[target]} · pixel model</Typography></div>
-    {error&&<Alert severity="warning" action={<Button color="inherit" size="small" onClick={()=>setAttempt(n=>n+1)}>Retry map</Button>}>{error}</Alert>}
+    {error&&<Alert severity="warning" sx={{mb:1}}>
+      {error}
+      <Stack direction="row" sx={{flexWrap:'wrap',gap:1,mt:.5}}>
+        {onOpenRegional && !data && <Button size="small" variant="outlined" onClick={onOpenRegional}>View saved regional map</Button>}
+        <Button color="inherit" size="small" onClick={()=>setAttempt(n=>n+1)}>Retry map</Button>
+      </Stack>
+    </Alert>}
     {!data&&!error&&<Typography role="status" sx={{my:1}}>{mapStatus} The photograph can be viewed while the map loads.</Typography>}
     <div className="evidence-stage spatial-stage" style={{aspectRatio:`${entry.width}/${entry.height}`}}>
       <img src={entry.assets.photo} alt={`Astronaut photograph ${photo.id}`} onLoad={()=>setReady(true)} onError={()=>setError('Photo unavailable.')} />
