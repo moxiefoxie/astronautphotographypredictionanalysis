@@ -1,7 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 
-const storageKey = 'appa-dashboard-tour-v1';
 const steps = [
   ['results', 'Select a photograph', 'Choose a thumbnail to open its analysis. Previous and Next let you browse the rest of the matching photographs.'],
   ['error', 'Choose an acceptable error', 'Enter a maximum error, such as 25%, and choose chlorophyll-a, Kd(490), or both. We average absolute percentage differences from satellite measurements over matching regions. Both means each target must pass. Leave the limit blank to see all results.'],
@@ -10,15 +9,8 @@ const steps = [
   ['export', 'Keep your findings', 'Export metadata for every matching result, or save up to 500 photos to your collection. Individual-photo actions are below its analysis. Collections stay in this browser, and exports include NASA photo links. You can reopen this walkthrough with Take a tour.'],
 ];
 
-export default function DashboardTour({ ready, open, setOpen, revealFilters }) {
+export default function DashboardTour({ open, setOpen, revealFilters }) {
   const [step, setStep] = useState(0);
-  const checked = useRef(false);
-  useEffect(() => {
-    if (!ready || checked.current) return;
-    checked.current = true;
-    try { if (localStorage.getItem(storageKey)) return; } catch { /* Session-only tour. */ }
-    setOpen(true);
-  }, [ready, setOpen]);
   useLayoutEffect(() => {
     const clearHighlight = () => document.querySelectorAll('.tour-highlight').forEach(element => element.classList.remove('tour-highlight'));
     clearHighlight();
@@ -31,7 +23,6 @@ export default function DashboardTour({ ready, open, setOpen, revealFilters }) {
     return () => { cancelAnimationFrame(frame); clearHighlight(); };
   }, [open, step, revealFilters]);
   function finish() {
-    try { localStorage.setItem(storageKey, 'seen'); } catch { /* Still closes for this session. */ }
     setOpen(false);
     revealFilters(false);
   }

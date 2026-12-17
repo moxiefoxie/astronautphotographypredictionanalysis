@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Alert, Button, Chip, Typography} from '@mui/material';
 import {loadSequence, nearbyFrames, satelliteContext, granuleStart, timeSeparation} from './photoContext';
 import {thumbnailSource} from './photoImages';
@@ -12,18 +12,42 @@ export default function PhotoContext({photo,onOpenPhoto,onBrowseSequence}) {
   const [sequence,setSequence]=useState(null), [error,setError]=useState(''), [attempt,setAttempt]=useState(0);
   useEffect(()=>{
     let active=true;setSequence(null);setError('');
-    loadSequence(photo.id).then(value=>{if(active)setSequence(value);}).catch(e=>{if(active)setError(e.message);});
+    loadSequence(photo.id).then(value=>{if(active && !value)setError('No timelapse is recorded for this photo.');else if(active)setSequence(value);}).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
   },[photo.id,attempt]);
+  const strip = useRef(null);
+  useEffect(()=>{
+    const row=strip.current, selected=row?.querySelector('[aria-pressed="true"]');
+    if (!row || !selected) return;
+    const centerFrame = () => {
+      row.scrollLeft = selected.offsetLeft + (selected.offsetWidth - row.clientWidth) / 2;
+    };
+    centerFrame();
+    const observer = new ResizeObserver(centerFrame);
+    observer.observe(row);
+    return () => observer.disconnect();
+  },[sequence,photo.id]);
+  function selectFrame(id) {
+    const analysis = strip.current?.closest('main');
+    if (analysis && analysis.getBoundingClientRect().top < 0) {
+      analysis.scrollIntoView({block:'start', behavior:'instant'});
+    }
+    onOpenPhoto(id);
+  }
   const current=sequence?.photos.find(p=>p.id===photo.id);
   const match=satelliteContext(photo,sequence), start=granuleStart(match?.granule_id);
   const frames=sequence ? nearbyFrames(sequence,photo.id) : [];
   const quality=match?.status==='quality_screened';
   return <section className="photo-context" aria-label="Timelapse and satellite match">
-    <div className="photo-context-heading"><div><Typography component="h3" variant="h6" fontWeight={800}>Timelapse & satellite match</Typography><Typography variant="body2" color="text.secondary">Trace this photograph from its ISS sequence to its satellite reference.</Typography></div>
+    <div className="photo-context-heading"><Typography component="h3" variant="subtitle1" fontWeight={800}>Timelapse & satellite match</Typography>
       {sequence && <Button variant="outlined" size="small" onClick={()=>onBrowseSequence(sequence.timelapse_id)}>Browse {sequence.photos.length.toLocaleString()} frames</Button>}
     </div>
-    {error ? <Alert severity="warning" action={<Button onClick={()=>setAttempt(n=>n+1)}>Retry</Button>}>{error} Photo analysis remains available below.</Alert> : !sequence ? <Typography role="status" sx={{my:2}}>Loading timelapse context…</Typography> : <>
+    {error ? <Alert severity="warning" action={<Button onClick={()=>setAttempt(n=>n+1)}>Retry</Button>}>{error}</Alert> : !sequence ? <Typography role="status" sx={{my:2}}>Loading timelapse context…</Typography> : <>
+      <div ref={strip} className="frame-strip" aria-label="Nearby timelapse frames">{frames.map(frame=><button type="button" key={frame.id} className={`sequence-frame ${frame.id===photo.id?'current-frame':''}`} title={frame.id} aria-pressed={frame.id===photo.id} aria-label={`Open ${frame.id}, frame ${frame.frame_index}`} onClick={()=>selectFrame(frame.id)}>
+        <img loading="lazy" src={thumbnailSource(frame.id)} alt=""/>
+        <span className="frame-index">{frame.id===photo.id?'✓ ':''}Frame {frame.frame_index}</span><span>{time(frame.captured_at)} UTC</span>
+        {nativeEntries[frame.id]?.map_service && <span className="frame-map-label">Maps</span>}
+      </button>)}</div>
       <div className="context-chain">
         <div className="context-step photo-step"><div className="context-step-label">Selected photograph</div>
           <strong className="context-clock">{time(photo.captured_at)} <small>UTC</small></strong><span>{date(photo.captured_at)}</span>
@@ -42,12 +66,6 @@ export default function PhotoContext({photo,onOpenPhoto,onBrowseSequence}) {
           <span className="context-note">{quality ? 'Saved reference used for comparison; alignment is approximate.' : 'Space/time overlap found. Usable satellite pixels are not established.'}</span></> : <><strong className="context-empty">No saved satellite match</strong><span className="context-note">No qualifying overpass was recorded in this snapshot. This is not proof that no satellite observation exists.</span></>}
         </div>
       </div>
-      <div className="frame-strip-heading"><strong>Nearby frames</strong><span>Click to open a photo · only frames in this catalog are shown</span></div>
-      <div className="frame-strip" aria-label="Nearby timelapse frames">{frames.map(frame=><button type="button" key={frame.id} className={`sequence-frame ${frame.id===photo.id?'current-frame':''}`} title={frame.id} aria-pressed={frame.id===photo.id} aria-label={`Open ${frame.id}, frame ${frame.frame_index}`} onClick={()=>onOpenPhoto(frame.id)}>
-        <img loading="lazy" src={thumbnailSource(frame.id)} alt=""/>
-        <span className="frame-index">{frame.id===photo.id?'Selected · ':''}Frame {frame.frame_index}</span><span>{time(frame.captured_at)} UTC</span>
-        {nativeEntries[frame.id]?.map_service && <span className="frame-map-label">Prediction maps</span>}
-      </button>)}</div>
       <details className="context-source"><summary>Sequence and matchup details</summary>
         <dl><dt>Timelapse ID</dt><dd>{sequence.timelapse_id}</dd><dt>Sequence source</dt><dd>Johann catalog · {sequence.snapshot_date} saved export</dd>
         {match && <><dt>Satellite granule</dt><dd>{match.granule_id}</dd><dt>Time separation</dt><dd>{Number(match.delta_minutes).toFixed(1)} minutes {quality?'(saved reference)':'from the catalog granule midpoint'}. The clock above shows granule start, so subtracting the displayed clocks may differ.</dd><dt>Match basis</dt><dd>{match.method}</dd><dt>Satellite source</dt><dd>{quality?'Saved MODIS Aqua Level-2 reference':'Local satellite-matchup catalog · November 9, 2026'}</dd></>}

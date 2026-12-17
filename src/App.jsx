@@ -10,7 +10,7 @@ import { loadSearchCatalog, searchPhotos, loadSearchPhoto, exportSearchSummary }
 import { enrichPhoto } from './photoMetadata';
 import { formatMeasurement, formatCount, formatCoordinate } from './format';
 import React, { useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, CssBaseline, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, Stack, Tab, Tabs, TextField, ThemeProvider, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, CssBaseline, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, Stack, Tab, Tabs, TextField, ThemeProvider, Typography, useMediaQuery } from '@mui/material';
 import { theme } from './theme/theme';
 import { API_BASE, downloadJSON } from './api';
 import './dashboard.css';
@@ -23,7 +23,7 @@ const label = { chlor_a: 'Chlorophyll-a', kd_490: 'Kd(490)' };
 const fmt = (v, digits) => digits === 0 ? formatCount(v) : formatMeasurement(v);
 const when = v => v ? new Date(v).toLocaleString(undefined, { timeZone: 'UTC' }) + ' UTC' : 'Time unavailable';
 function Section({ title, extra, children }) {
-  return <Card><CardContent><Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 1, mb: 2 }}><Typography component="h2" variant="subtitle1" fontWeight={800}>{title}</Typography>{extra}</Stack>{children}</CardContent></Card>;
+  return <Card><CardContent><Stack className="section-title" direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 1, mb: 2 }}><Typography component="h2" variant="subtitle1" fontWeight={800}>{title}</Typography>{extra}</Stack>{children}</CardContent></Card>;
 }
 function Field({ title, value, onChange, options, className }) {
   const id = React.useId();
@@ -67,6 +67,7 @@ export default function App() {
   const [exportStatus, setExportStatus] = useState('');
   const [catalog, setCatalog] = useState(null);
   const [tourOpen, setTourOpen] = useState(false);
+  const compactToolbar = useMediaQuery("(max-width: 1140px)");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [nativeRevision, setNativeRevision] = useState(0);
   const [nativeCatalogError, setNativeCatalogError] = useState('');
@@ -137,7 +138,13 @@ export default function App() {
   const waterNames = catalog?.waters || [];
   const missions = catalog?.missions || [];
   function openContextPhoto(id) {
-    setFilters(f=>({...f,...emptyGeography,q:id,mission:'',split:'',start:'',end:'',maxError:'',waterName:'',locationSource:'',mapAvailability:'',satelliteMatch:'',timelapse:''}));
+    if (id === selectedId) return;
+    if (list.items.some(item => item.id === id)) {
+      setSelectedId(id);
+      return;
+    }
+    const coverage = filters.mapAvailability === 'regional' && regionalIndex[id] ? 'regional' : '';
+    setFilters(f=>({...f,...emptyGeography,q:id,mission:'',split:'',start:'',end:'',maxError:'',waterName:'',locationSource:'',mapAvailability:coverage,satelliteMatch:'',timelapse:''}));
     setOffset(0);setView(0);
   }
   function browseSequence(id) {
@@ -146,10 +153,9 @@ export default function App() {
   }
   function startTour() { setView(0); setTourOpen(true); }
   const activeFilters = [
-    ['q', 'Image', filters.q], ['mission', 'Mission', filters.mission],
+    ['mission', 'Mission', filters.mission],
     ['waterName', 'Water', filters.waterName],
     ['locationSource', 'Location', {earthmatch_verified:'Earthmatch verified', orbital_estimate:'Orbital estimate'}[filters.locationSource]],
-    ['mapAvailability', 'Coverage', {regional:'Earlier regional model',maps:'Pixel model', metadata:'Metadata only'}[filters.mapAvailability]],
     ['satelliteMatch', 'Satellite', filters.satelliteMatch === 'matched' ? 'Any saved match' : satelliteMatchLabels[filters.satelliteMatch]],
     ['split', 'Split', filters.split], ['start', 'From', filters.start], ['end', 'Through', filters.end],
     ['maxError', 'Max error', filters.maxError !== '' ? `${filters.maxError}% · ${filters.errorTarget === 'both' ? 'Both targets' : label[filters.errorTarget]}` : ''],
@@ -164,22 +170,47 @@ export default function App() {
     setFilters(f => ({...Object.fromEntries(Object.keys(f).map(key => [key, ''])), ...emptyGeography, sort:f.sort, errorTarget:'both'}));
     setOffset(0);
   }
+  const searchActions = (
+    <div className="search-actions" data-tour="export">
+      <Button size="small" variant="outlined" disabled={exporting || loading || !list.total} onClick={() => exportOrSave('search')}>Export metadata</Button>
+      <Button size="small" disabled={exporting || loading || !list.total || list.total > 500} onClick={() => exportOrSave('search', true)}>Save search to collection</Button>
+    </div>
+  );
+  const timelapse = photo && <PhotoContext key={photo.id} photo={photo} onOpenPhoto={openContextPhoto} onBrowseSequence={browseSequence} />;
   const matchCount = Object.values(photo?.predictions || {}).filter(p => p.satellite).length;
   return <ThemeProvider theme={theme}><CssBaseline /><div className={`app-shell${tourOpen ? ' tour-active' : ''}`}>
-    <header><div className="brand-mark">AP</div><div><Typography component="h1" variant="h5" fontWeight={800}>Astronaut Photography Prediction & Analysis</Typography><Typography variant="body2" color="text.secondary">Explore Earth imagery. Trace every estimate.</Typography></div><div className="header-actions"><Chip size="small" label="Photo catalog & predictions" variant="outlined" /><Button onClick={startTour}>Take a tour</Button><Button variant="outlined" onClick={() => setHelp(true)}>About the data</Button></div></header>
-    <div className="catalog-summary"><span><strong>{formatCount(catalog?.count || 0)}</strong> searchable photographs</span><span><strong>{formatCount(catalog?.map_count || 0)}</strong> with prediction maps</span></div>
-    <Tabs variant="scrollable" scrollButtons="auto" value={view} onChange={(_, v) => setView(v)} sx={{ mb: 2 }}><Tab label="Explore imagery" /><Tab label={`Collection (${saved.length})`} /></Tabs>
+    <header>
+      <div className="brand-mark">AP</div>
+      <div className="catalog-heading">
+        <Typography component="h1" variant="h6" fontWeight={800}>Astronaut Photography Prediction & Analysis</Typography>
+        <div className="catalog-summary">
+          <span><strong>{formatCount(catalog?.count || 0)}</strong> searchable photographs</span>
+          <span><strong>{formatCount(catalog?.map_count || 0)}</strong> with prediction maps</span>
+        </div>
+      </div>
+      <Tabs variant="scrollable" scrollButtons="auto" value={view} onChange={(_, v) => setView(v)}>
+        <Tab label="Explore imagery" /><Tab label={`Collection (${saved.length})`} />
+      </Tabs>
+      <div className="header-actions">
+        <Button size="small" onClick={startTour}>Take a tour</Button>
+        <Button size="small" variant="outlined" onClick={() => setHelp(true)}>About the data</Button>
+      </div>
+    </header>
     {requestError && <Alert severity="warning" onClose={() => setRequestError('')} sx={{ mb: 2 }}>{requestError}</Alert>}
     {view === 0 && <>
     <div className="search-toolbar" data-tour="filters">
-      <TextField label="Search image ID" size="small" value={filters.q} onChange={e => filter('q', e.target.value)} placeholder="ISS074-E-…" />
+      <TextField type="search" label="Search image ID" size="small" value={filters.q} onChange={e => filter('q', e.target.value)} placeholder="ISS074-E-…" />
       <Field title="Prediction maps" value={filters.mapAvailability} onChange={v => filter('mapAvailability', v)} options={[["regional", `Regional model · ${Object.keys(regionalIndex).length}`], ["maps", "Pixel model · 5,000"], ["", "All photos"], ["metadata", "Metadata only · 95,000"]]} />
-      <Button variant={filtersOpen ? 'contained' : 'outlined'} aria-expanded={filtersOpen} aria-controls="advanced-filters" onClick={() => setFiltersOpen(open => !open)}>{filtersOpen ? 'Hide filters' : 'More filters'}{activeFilters.length ? ` (${activeFilters.length})` : ''}</Button>
-      <Typography className="search-result-count" variant="body2" role="status">{loading ? 'Searching…' : `${formatCount(list.total)} results`}</Typography>
+      <Button variant={filtersOpen ? 'contained' : 'outlined'} aria-expanded={filtersOpen} aria-controls="advanced-filters" onClick={() => setFiltersOpen(open => !open)}>{filtersOpen ? 'Hide filters' : compactToolbar ? 'Filters & export' : 'More filters'}{activeFilters.length ? ` (${activeFilters.length})` : ''}</Button>
+      <Typography className="search-result-count" variant="body2" role="status">{loading ? 'Searching…' : `${formatCount(list.total)} ${list.total===1 ? "result" : "results"}`}</Typography>
+      {!compactToolbar && searchActions}
     </div>
+    {exportStatus && <Typography role="status" variant="body2">{exportStatus}</Typography>}
     {activeFilters.length > 0 && <div className="active-filters" aria-label="Active filters">{activeFilters.map(([key, name, value]) => <Chip key={key} size="small" label={`${name}: ${value}`} onDelete={() => clearFilter(key)} />)}<Button size="small" onClick={clearFilters}>Clear all</Button></div>}
     <section id="advanced-filters" className="advanced-filters" aria-label="More filters" hidden={!filtersOpen}>
       <div className="filter-panel-heading"><Typography component="h2" variant="subtitle1" fontWeight={800}>Refine your search</Typography><Button onClick={() => { setFiltersOpen(false); document.querySelector('[aria-controls="advanced-filters"]').focus(); }}>Done</Button></div>
+      {compactToolbar && searchActions}
+      {!activeFilters.length && (filters.q || filters.mapAvailability) && <Button size="small" sx={{mb:1}} onClick={clearFilters}>Clear all</Button>}
       <div className="filter-bar">
       <Field title="Mission" value={filters.mission} onChange={v => filter('mission', v)} options={[["", 'All missions'], ...missions.map(m => [m, m])]} />
       <Field title="Named water" value={filters.waterName} onChange={v => filter('waterName', v)} options={[["", 'All named waters'], ...waterNames.map(n => [n, n])]} />
@@ -196,27 +227,26 @@ export default function App() {
     <div data-tour="location"><GeographicFilter photos={list.items.map(p => p.id === photo?.id ? {...p, johann:photo.johann} : p)} selectedId={selectedId} filters={filters} onApply={area => { setFilters(f => ({ ...f, ...area })); setOffset(0); }} /></div>
     </section>
     {nativeCatalogError && <Alert severity="error">{nativeCatalogError} Latest results could not be loaded. Reload the page to retry.</Alert>}
-    <Stack data-tour="export" direction="row" sx={{ gap: 1, flexWrap: 'wrap', my: 1 }}><Button variant="outlined" disabled={exporting || loading || !list.total} onClick={() => exportOrSave('search')}>Export metadata</Button><Button disabled={exporting || loading || !list.total || list.total > 500} onClick={() => exportOrSave('search', true)}>Save search to collection</Button><Typography role="status" variant="body2">{exportStatus}</Typography></Stack>
     {error ? <Alert severity="error" action={<Button onClick={() => setRefresh(x => x + 1)}>Retry</Button>}>{error}. Reload the page or retry.</Alert> : <div className="workspace">
-      <aside className="results" data-tour="results"><Section title={`${formatCount(list.total)} photographs`}><Field title="Sort" value={filters.sort} onChange={v => filter('sort', v)} options={[["newest", 'Newest first'], ['oldest', 'Oldest first']]} />
+      <aside className="results" data-tour="results"><Section title={`${formatCount(list.total)} ${list.total===1 ? "photograph" : "photographs"}`}><Field title="Sort" value={filters.sort} onChange={v => filter('sort', v)} options={[["newest", 'Newest first'], ['oldest', 'Oldest first']]} />
         {loading ? <div className="loading"><CircularProgress size={24} /></div> : list.items.length ? <><div className="result-list">{list.items.map(p => <button className={`photo-result ${p.id === selectedId ? 'selected' : ''}`} key={p.id} onClick={() => setSelectedId(p.id)} aria-pressed={p.id === selectedId}><img loading="lazy" src={thumbnailSource(p.id)} alt="" /><div><strong>{p.id}</strong><span>{p.captured_at?.slice(0, 10) || 'Date unavailable'}</span><span>{p.mission} · {formatCoordinate(p.latitude)}°, {formatCoordinate(p.longitude)}°</span><span className={p.map_available ? "result-map-status" : "result-catalog-status"}>{p.map_available ? "Prediction maps available" : "Metadata only"}</span><span>{filters.mapAvailability === 'regional' ? 'Archived regional satellite reference' : satelliteMatchLabels[p.satellite_match]}</span></div></button>)}</div><div className="pagination"><Button disabled={!offset} onClick={() => setOffset(x => Math.max(0, x - 30))}>Previous</Button><span>{offset + 1}–{Math.min(offset + 30, list.total)}</span><Button disabled={offset + 30 >= list.total} onClick={() => setOffset(x => x + 30)}>Next</Button></div></> : <Typography color="text.secondary" sx={{ mt: 3 }}>No photos match these filters.</Typography>}
       </Section></aside>
       {detailError ? <Alert severity="error">{detailError}</Alert> : photo && !loading ? <>
       <main className="analysis"><Section title={photo.id} extra={<Button href={photo.original_url} target="_blank" rel="noreferrer" size="small">NASA original ↗</Button>}>
-        {photo.metadata_only ? <CatalogPhoto key={photo.id} photo={photo}/> : filters.mapAvailability === 'regional' ? <RegionalOverlay key={photo.id} photo={photo} metadata={<PhotoMetadata photo={photo} />} /> : <NativeOverlay key={photo.id} photo={photo} metadata={<PhotoMetadata photo={photo} />} />}
+        {photo.metadata_only ? <><CatalogPhoto key={photo.id} photo={photo}/>{timelapse}</> :
+          filters.mapAvailability === 'regional' ?
+            <RegionalOverlay key={photo.id} photo={photo} metadata={<PhotoMetadata photo={photo} />} timelapse={timelapse}/> :
+            <NativeOverlay key={photo.id} photo={photo} metadata={<PhotoMetadata photo={photo} />} timelapse={timelapse}/>}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>{imageCaption(photo)}. Geographic registration is not independently validated.</Typography>
-        <details className="photo-context-details" key={`context-${photo.id}`}><summary>Timelapse & satellite match · explore nearby frames</summary>
-        <PhotoContext key={`context-${photo.id}`} photo={photo} onOpenPhoto={openContextPhoto} onBrowseSequence={browseSequence}/>
-        </details>
       </Section>{!photo.metadata_only && <details className="benchmark-details"><summary>Whole-crop benchmark, confidence & satellite comparisons</summary><Estimates photo={photo} /><Satellite photo={photo} /></details>}</main>
       <aside className="context"><Section title="Data readiness"><Row name="Pixel-model outputs">{Object.keys(photo.native_overlay?.water_geometric_mean || photo.predictions).length} targets</Row><Row name="Satellite reference">{matchCount ? 'Available' : 'Unavailable'}</Row><Row name="Whole-crop confidence">{`${Object.values(photo.predictions).filter(p => p.confidence?.status === 'available' || p.prediction_interval?.status === 'available').length} of ${Object.keys(photo.predictions).length} targets`}</Row>{filters.mapAvailability === 'regional' && <Row name="Regional model">Saved November 3 results · {regionalIndex[photo.id]?.split}</Row>}<Row name="Pixel model">{photo.metadata_only ? "Not available for this photo" : "Experimental"}</Row><Row name="Pixel registration">Not independently validated</Row><Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>Missing fields stay visible. No synthetic confidence or usefulness scores are assigned.</Typography></Section>
 
       <Section title="Actions"><Stack spacing={1}><Button variant="contained" onClick={toggleSaved}>{saved.includes(photo.id) ? 'Remove from collection' : 'Save to collection'}</Button><Button variant="outlined" onClick={() => downloadJSON(photo, `${photo.id}-analysis.json`)}>{photo.metadata_only ? "Export photo metadata" : filters.mapAvailability === 'regional' ? "Export photo & pixel metadata" : "Export analysis JSON"}</Button><Button variant="outlined" onClick={() => { const next = [...compare.filter(p => p.id !== photo.id), photo].slice(-3); setCompare(next); if (next.length > 1) setCompareOpen(true); }}>{compare.some(p => p.id === photo.id) ? 'Added to comparison' : `Add to compare (${compare.length}/3)`}</Button><Typography variant="caption" color="text.secondary">Collection is saved in this browser.</Typography></Stack></Section>{!photo.metadata_only && filters.mapAvailability !== 'regional' && <Provenance photo={photo} />}</aside></> : selectedId && !error && <div className="loading"><CircularProgress size={28} /><span>Loading photo evidence…</span></div>}
     </div>}</>}
     {view === 1 && <Section title="Your collection" extra={<Button disabled={!saved.length || exporting} onClick={() => exportOrSave('collection')}>Export saved results</Button>}><Typography color="text.secondary" sx={{ mb: 2 }}>Saved in this browser. Select a photo to return to its analysis.</Typography><Typography role="status" sx={{ mb: 2 }}>{exportStatus}</Typography><div className="collection-grid">{saved.slice(collectionOffset, collectionOffset + 30).map(id => <button className="collection-photo" key={id} onClick={() => { setFilters(f => ({ ...f, ...emptyGeography, q: id, mission: '', split: '', start: '', end: '', maxError: '', waterName: '', locationSource: '', mapAvailability: '', satelliteMatch: '', timelapse: '' })); setOffset(0); setView(0); }}><img src={thumbnailSource(id)} alt={id} /><strong>{id}</strong></button>)}</div><div className="pagination"><Button disabled={!collectionOffset} onClick={()=>setCollectionOffset(x=>Math.max(0,x-30))}>Previous saved</Button><span>{saved.length ? collectionOffset+1 : 0}–{Math.min(collectionOffset+30,saved.length)}</span><Button disabled={collectionOffset+30>=saved.length} onClick={()=>setCollectionOffset(x=>x+30)}>Next saved</Button></div>{!saved.length && <Typography>No saved photographs yet.</Typography>}</Section>}
-    <footer><p>Measurements use one significant figure. Coordinates, counts, and exported source values retain their precision.</p>NASA astronaut photography · MODIS Aqua Level-2 matchups · Versioned research predictions</footer>
+    <footer><p>Regional map readings and ranges use up to two significant figures. Other measurements use one. Coordinates, counts, and exported source values retain their precision.</p>NASA astronaut photography · MODIS Aqua Level-2 matchups · Versioned research predictions</footer>
     <Dialog open={help} onClose={() => setHelp(false)} maxWidth="sm" fullWidth><DialogTitle>What this dashboard can tell you</DialogTitle><DialogContent><Typography sx={{ mb: 2 }}>This catalog contains 100,000 selected photos from a saved metadata export. It includes all 5,000 photos in the existing pixel-model release; the other 95,000 are metadata-only. The broader metadata snapshot was recorded on November 9, 2026; the 5,000 map photos have a November 29 metadata refresh. The subset prioritizes coverage across regions, years and seasons and is not a representative scientific sample. The model predicts chlorophyll-a and Kd(490) from astronaut photography, without needing current-photo satellite measurements. Matched satellite observations provide a reference for comparison. Training, validation, and test photos are identified separately.</Typography><Typography sx={{ mb: 2 }}>The reference is a quality-masked Level-2 geometric mean. It is not a field measurement, and an image-level estimate does not establish pixel-level accuracy.</Typography><Typography sx={{ mb: 2 }}>The error filter uses the selected regional or pixel model and averages absolute percentage differences across matching assessed regions. The regional view contains 863 archived photos with verified display support and uses display interpolation while retaining original values for scores and exports. It does not compare the pixel minimum or maximum with a footprint mean. Satellite registration is approximate, individual-pixel accuracy is unvalidated, and training-photo agreement is not independent test performance. Separate whole-crop model diagnostics remain below each image. Collections hold up to 500 photos in this browser. Search exports contain metadata and NASA links without downloading every photo analysis. Individual-photo exports retain their full available evidence. Browsing this static snapshot does not query Supabase.</Typography><Button href={`${API_BASE}/api/docs`} target="_blank" rel="noreferrer">Open API documentation ↗</Button></DialogContent><DialogActions><Button onClick={() => setHelp(false)}>Close</Button></DialogActions></Dialog>
-    <DashboardTour ready={nativeRevision > 0 && !loading && view === 0} open={tourOpen} setOpen={setTourOpen} revealFilters={setFiltersOpen} />
+    <DashboardTour open={tourOpen} setOpen={setTourOpen} revealFilters={setFiltersOpen} />
     <Compare photos={compare} open={compareOpen} close={() => setCompareOpen(false)} />
   </div></ThemeProvider>;
 }

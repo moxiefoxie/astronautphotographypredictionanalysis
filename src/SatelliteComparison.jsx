@@ -70,20 +70,24 @@ export default function SatelliteComparison({ photo, target, evidence, range: sh
   const aspect = entry?.width && entry?.height ? `${entry.width}/${entry.height}` : entry?.photo_url ? '1' : preview ? `${preview.width}/${preview.height}` : '1';
   const hasReference = Object.values(photo.predictions).some(p => p.satellite);
   return <section className="comparison-panel satellite-overlay" aria-label="Satellite overlay comparison">
+    <div className="map-frame">
     <div className="comparison-panel-heading"><Typography component="h4" fontWeight={800}>Satellite overlay</Typography><Typography variant="caption">{names[target]} · measured reference</Typography></div>
-    {!entry ? <Alert severity="info">{hasReference ? 'The satellite footprint values are shown above. A compatible overlay is not available for this photo.' : 'No satellite reference is available for this photograph.'}</Alert> : <>
+    {!entry ? <Alert severity="info">{hasReference ? 'See the satellite footprint values in the prediction summary. A compatible overlay is not available for this photo.' : 'No satellite reference is available for this photograph.'}</Alert> : <>
       {error && <Alert severity="error">{error}</Alert>}
       {!data && !error && <Typography role="status">Loading satellite overlay…</Typography>}
       {data && <>
         <div className="evidence-stage" style={{ aspectRatio: aspect }}><img src={entry.photo_url || imageSource(photo)} alt={`Astronaut photograph ${photo.id} with satellite overlay`} onLoad={()=>setReady(true)} onError={()=>setFailed(true)} />
           {ready ? <Matrix grid={layer.grid_log10} range={range} opacity={opacity/100} selected={selected} onSelect={setSelected} /> : <div className="image-status">{failed?'Photograph unavailable':'Loading photograph…'}</div>}
         </div>
-        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', my: 1 }}><Typography variant="caption">Satellite opacity</Typography><Slider size="small" value={opacity} onChange={(_,v)=>setOpacity(v)} aria-label="Satellite photo overlay opacity" /><Typography variant="caption">{opacity}%</Typography></Stack>
         <div className="legend-scale"/><div className="legend-labels"><span>{fmt(10**range[0])}</span><span>{sharedRange ? 'Same scale as prediction' : 'Satellite scale'} · {layer.units} · log</span><span>{fmt(10**range[1])}</span></div>
+      </>}
+    </>}
+    </div>
+    {entry && data && <div className="map-tools">
+        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', my: 1 }}><Typography variant="caption">Satellite opacity</Typography><Slider size="small" value={opacity} onChange={(_,v)=>setOpacity(v)} aria-label="Satellite photo overlay opacity" /><Typography variant="caption">{opacity}%</Typography></Stack>
         <div className="evidence-reading" role="status"><strong>{selected ? `Satellite cell ${selected[0]+1}, ${selected[1]+1}` : 'Inspect the satellite overlay'}</strong><p>{selected ? value == null ? 'No usable satellite measurement in this cell.' : `${fmt(10**value)} ${layer.units}` : 'Select a cell to see its measured value. Blank areas have no usable reference.'}</p></div>
         <Typography variant="body2" color="text.secondary">Time separation: {fmt(Math.abs(data.delta_minutes))} min. {fmt(layer.display_coverage*100)}% of display cells have retained measurements. Approximate alignment; a 32 × 32 display grid does not increase satellite resolution.</Typography>
         <details><summary>Registration, RGB matrices & source evidence</summary><p>{data.method} {data.registration}</p><p>RGB image arrays are already used by the prediction models. RGB values are not direct chlorophyll or Kd(490) measurements, and matching grid dimensions does not establish matching ground resolution or pixel accuracy.</p><p>Satellite flags: {data.mask_flags.join(', ')}. Photo-specific cloud, land and glint masks may differ.</p><p className="hash">{data.granule_id}</p><Button onClick={()=>downloadJSON({...data, original_url:photo.original_url},`${photo.id}-satellite-matrix.json`)}>Export satellite matrix</Button></details>
-      </>}
-    </>}
+    </div>}
   </section>;
 }

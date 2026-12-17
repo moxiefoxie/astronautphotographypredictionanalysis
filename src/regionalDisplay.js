@@ -1,3 +1,9 @@
+// The archive stores log10 regional means. Read the source arrays, never the display colors.
+export function regionalReadout(values, selected = -1) {
+  if (selected >= 0) return 10 ** values[selected];
+  return [10 ** Math.min(...values), 10 ** Math.max(...values)];
+}
+
 // Display interpolation only. Metrics and exports always use the frozen regional values.
 export function regionAt(data, x, y) {
   return data.bounds.findIndex(([l,t,r,b]) => x >= l && x < r && y >= t && y < b);

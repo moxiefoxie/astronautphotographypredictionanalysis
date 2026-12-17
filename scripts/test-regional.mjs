@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import {displayPlan,interpolationAt,interpolated,tintPixel} from '../src/regionalDisplay.js';
+import {displayPlan,interpolationAt,interpolated,regionalReadout,tintPixel} from '../src/regionalDisplay.js';
 import {querySearch} from '../src/searchIndex.js';
 const index=JSON.parse(fs.readFileSync('src/regional-index.json'));
 assert.equal(Object.keys(index).length,863);
@@ -11,6 +11,11 @@ for(const [id,entry] of Object.entries(index)){
   const data=JSON.parse(bytes);assert.equal(data.photo_id,id);
   for(const target of ['chlor_a','kd_490']){
     const layer=data.layers[target];
+    for (const field of ['prediction','reference']) {
+      const readings = layer[field].map(x => 10 ** x);
+      assert.deepEqual(regionalReadout(layer[field]), [Math.min(...readings), Math.max(...readings)]);
+      readings.forEach((value,i) => assert.equal(regionalReadout(layer[field],i),value));
+    }
     // Every original center must preserve its original prediction and reference.
     for(let i=0;i<data.points.length;i++)for(const field of ['prediction','reference'])assert.ok(Math.abs(interpolated(layer[field],interpolationAt(data,...data.points[i]))-layer[field][i])<1e-9);
     const mape=layer.prediction.reduce((s,v,i)=>s+Math.abs(10**(v-layer.reference[i])-1),0)/layer.prediction.length*100;
